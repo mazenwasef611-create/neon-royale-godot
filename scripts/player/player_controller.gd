@@ -31,7 +31,7 @@ var _touch_jump_queued: bool = false
 var _camera_pivot: Node3D
 var _spring_arm: SpringArm3D
 var _camera: Camera3D
-var _visual_root: Node3D
+var _rig: CharacterRig
 var _muzzle: Marker3D
 var _pitch: float = -0.18
 var _yaw: float = 0.0
@@ -59,6 +59,7 @@ func setup(p_world_root: Node3D) -> void:
 	weapon_system.muzzle_origin = _muzzle
 	weapon_system.world_root = world_root
 	add_child(weapon_system)
+	weapon_system.inventory_changed.connect(_on_inventory_changed)
 
 	building_system = BuildingSystem.new()
 	building_system.name = "BuildingSystem"
@@ -70,6 +71,12 @@ func setup(p_world_root: Node3D) -> void:
 	if not OS.has_feature("mobile") and not DisplayServer.is_touchscreen_available():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	call_deferred("_emit_consumables")
+
+
+func _on_inventory_changed(slots: Array, active_idx: int) -> void:
+	if active_idx >= 0 and active_idx < slots.size() and slots[active_idx] != null and is_instance_valid(_rig):
+		var w: WeaponData = slots[active_idx]
+		_rig.set_weapon_visual(w.weapon_type, w.accent_color)
 
 
 func add_touch_look(delta: Vector2) -> void:
@@ -108,64 +115,20 @@ func _build_visuals_and_collision() -> void:
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.42
-	cap.height = 1.8
+	cap.height = 1.85
 	col.shape = cap
-	col.position = Vector3(0.0, 0.9, 0.0)
+	col.position = Vector3(0.0, 0.92, 0.0)
 	add_child(col)
 
-	_visual_root = Node3D.new()
-	add_child(_visual_root)
-
-	# جسم سايبراني للاعب مع تفاصيل نيون سيان
-	var body_mesh := MeshInstance3D.new()
-	var body_cap := CapsuleMesh.new()
-	body_cap.radius = 0.36
-	body_cap.height = 1.65
-	body_mesh.mesh = body_cap
-	body_mesh.position = Vector3(0.0, 0.88, 0.0)
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.1, 0.16, 0.28)
-	body_mat.metallic = 0.65
-	body_mat.roughness = 0.3
-	body_mesh.material_override = body_mat
-	_visual_root.add_child(body_mesh)
-
-	# قناع/عينان نيون توضح اتجاه النظر
-	var visor := MeshInstance3D.new()
-	var visor_box := BoxMesh.new()
-	visor_box.size = Vector3(0.46, 0.16, 0.26)
-	visor.mesh = visor_box
-	visor.position = Vector3(0.0, 1.46, -0.26)
-	var visor_mat := StandardMaterial3D.new()
-	visor_mat.albedo_color = Color(0.0, 0.96, 1.0)
-	visor_mat.emission_enabled = true
-	visor_mat.emission = Color(0.0, 0.96, 1.0)
-	visor_mat.emission_energy_multiplier = 2.6
-	visor.material_override = visor_mat
-	_visual_root.add_child(visor)
-
-	# مجسم السلاح باليد اليمنى
-	var gun := MeshInstance3D.new()
-	var gun_box := BoxMesh.new()
-	gun_box.size = Vector3(0.14, 0.18, 0.82)
-	gun.mesh = gun_box
-	gun.position = Vector3(0.36, 1.18, -0.45)
-	var gun_mat := StandardMaterial3D.new()
-	gun_mat.albedo_color = Color(0.15, 0.2, 0.32)
-	gun_mat.emission_enabled = true
-	gun_mat.emission = Color(0.0, 0.9, 1.0)
-	gun_mat.emission_energy_multiplier = 0.8
-	gun.material_override = gun_mat
-	_visual_root.add_child(gun)
-
-	_muzzle = Marker3D.new()
-	_muzzle.position = Vector3(0.36, 1.2, -0.92)
-	_visual_root.add_child(_muzzle)
+	_rig = CharacterRig.new()
+	add_child(_rig)
+	_rig.build_rig(false, Color(0.16, 0.48, 0.92), Color(0.12, 0.16, 0.28), Color(0.0, 0.98, 1.0))
+	_muzzle = _rig.muzzle
 
 
 func _build_camera_rig() -> void:
 	_camera_pivot = Node3D.new()
-	_camera_pivot.position = Vector3(0.75, 1.72, 0.0) # منظور الكتف الأيمن
+	_camera_pivot.position = Vector3(0.82, 1.85, 0.0) # منظور الكتف الأيمن على طريقة فورتنايت
 	add_child(_camera_pivot)
 
 	_spring_arm = SpringArm3D.new()
@@ -261,8 +224,12 @@ func _physics_process(delta: float) -> void:
 	if want_fire:
 		if building_system.is_active:
 			building_system.try_place()
-		else:
-			weapon_system.try_fire()
+		elif weapon_system.try_fire() and is_instance_valid(_rig):
+			_rig.trigger_recoil()
+
+	if is_instance_valid(_rig):
+		var h_speed := Vector2(velocity.x, velocity.z).length()
+		_rig.animate(delta, h_speed, is_on_floor(), is_sprinting)
 
 	_scan_interactables()
 

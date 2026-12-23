@@ -24,7 +24,9 @@ var _fire_cooldown: float = 0.0
 var _strafe_dir: float = 1.0
 var _strafe_timer: float = 0.0
 var _build_cooldown: float = 0.0
+var _rig: CharacterRig
 var _muzzle: Marker3D
+var _hp_bar_fill: MeshInstance3D
 var _rng := RandomNumberGenerator.new()
 
 
@@ -54,40 +56,48 @@ func _build_visuals_and_collision() -> void:
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.42
-	cap.height = 1.8
+	cap.height = 1.85
 	col.shape = cap
-	col.position = Vector3(0.0, 0.9, 0.0)
+	col.position = Vector3(0.0, 0.92, 0.0)
 	add_child(col)
 
-	var body := MeshInstance3D.new()
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.36
-	mesh.height = 1.65
-	body.mesh = mesh
-	body.position = Vector3(0.0, 0.88, 0.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.22, 0.08, 0.24)
-	mat.metallic = 0.6
-	mat.roughness = 0.35
-	body.material_override = mat
-	add_child(body)
+	# ألوان متنوعة للبوتات (أحمر قرمزي / بنفسجي / برتقالي سايبري)
+	var themes := [
+		[Color(0.58, 0.1, 0.28), Color(1.0, 0.12, 0.55)],
+		[Color(0.32, 0.12, 0.52), Color(0.82, 0.2, 1.0)],
+		[Color(0.52, 0.22, 0.08), Color(1.0, 0.52, 0.12)],
+	]
+	var t: Array = themes[_rng.randi_range(0, themes.size() - 1)]
 
-	var visor := MeshInstance3D.new()
-	var v_box := BoxMesh.new()
-	v_box.size = Vector3(0.46, 0.16, 0.26)
-	visor.mesh = v_box
-	visor.position = Vector3(0.0, 1.46, -0.26)
-	var v_mat := StandardMaterial3D.new()
-	v_mat.albedo_color = Color(1.0, 0.12, 0.58)
-	v_mat.emission_enabled = true
-	v_mat.emission = Color(1.0, 0.12, 0.58)
-	v_mat.emission_energy_multiplier = 2.8
-	visor.material_override = v_mat
-	add_child(visor)
+	_rig = CharacterRig.new()
+	add_child(_rig)
+	_rig.build_rig(true, t[0], Color(0.12, 0.09, 0.18), t[1])
+	_muzzle = _rig.muzzle
 
-	_muzzle = Marker3D.new()
-	_muzzle.position = Vector3(0.32, 1.22, -0.82)
-	add_child(_muzzle)
+	# شريط صحة عائم فوق البوت ليسهل تمييزه أثناء القتال
+	var bg := MeshInstance3D.new()
+	var bg_mesh := BoxMesh.new()
+	bg_mesh.size = Vector3(0.95, 0.1, 0.04)
+	bg.mesh = bg_mesh
+	bg.position = Vector3(0.0, 2.38, 0.0)
+	var bg_mat := StandardMaterial3D.new()
+	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bg_mat.albedo_color = Color(0.08, 0.06, 0.12, 0.85)
+	bg_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	bg.material_override = bg_mat
+	add_child(bg)
+
+	_hp_bar_fill = MeshInstance3D.new()
+	var f_mesh := BoxMesh.new()
+	f_mesh.size = Vector3(0.9, 0.07, 0.05)
+	_hp_bar_fill.mesh = f_mesh
+	_hp_bar_fill.position = Vector3(0.0, 2.38, 0.0)
+	var f_mat := StandardMaterial3D.new()
+	f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	f_mat.albedo_color = Color(1.0, 0.18, 0.48)
+	f_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_hp_bar_fill.material_override = f_mat
+	add_child(_hp_bar_fill)
 
 
 func _physics_process(delta: float) -> void:
@@ -120,6 +130,8 @@ func _physics_process(delta: float) -> void:
 			_do_roam(delta)
 
 	move_and_slide()
+	if is_instance_valid(_rig):
+		_rig.animate(delta, Vector2(velocity.x, velocity.z).length(), is_on_floor(), _state == State.STORM_ESCAPE)
 	# قفز تلقائي بسيط لتجاوز العوائق المنخفضة
 	if is_on_floor() and is_on_wall() and Vector2(velocity.x, velocity.z).length() > 1.0:
 		velocity.y = 6.8
@@ -239,10 +251,15 @@ func _fire_at_enemy(enemy: Node3D) -> void:
 		elif hit.collider.has_method("take_damage"):
 			hit.collider.take_damage(9.0, self)
 
+	if is_instance_valid(_rig):
+		_rig.trigger_recoil()
 	WeaponSystem.spawn_tracer(world_root, muzzle_pos, end_pos, Color(1.0, 0.14, 0.62), 0.07)
 
 
 func _on_damaged(_amount: float, attacker: Node, bypass_shield: bool) -> void:
+	if is_instance_valid(_hp_bar_fill) and health_comp != null:
+		var total_ratio := clampf((health_comp.health + health_comp.shield) / (health_comp.max_health + health_comp.max_shield), 0.04, 1.0)
+		_hp_bar_fill.scale.x = total_ratio
 	if bypass_shield or _build_cooldown > 0.0 or attacker == null or not (attacker is Node3D):
 		return
 	# البوت يبني جدار طاقة دفاعي أمام مصدر الطلقات كما في فورتنايت!

@@ -84,13 +84,22 @@ func _ready() -> void:
 		chest.global_position = spot
 		chest.setup(_world_root)
 
-	# 6) توزيع أعداء الذكاء الاصطناعي في الممر المفتوح بين حلقتي الأبراج (33م - 38م)
-	for i in range(BOT_COUNT):
+	# 6) توزيع أعداء الذكاء الاصطناعي في الشوارع المفتوحة بعيدًا عن الأبراج والمنصات
+	var bot_spawns := [
+		Vector3(0.0, 1.2, -22.0),
+		Vector3(0.0, 1.2, -40.0),
+		Vector3(22.0, 1.2, 0.0),
+		Vector3(-22.0, 1.2, 0.0),
+		Vector3(38.0, 1.2, 0.0),
+		Vector3(-38.0, 1.2, 0.0),
+		Vector3(0.0, 1.2, 36.0),
+		Vector3(5.0, 1.2, -52.0),
+		Vector3(-5.0, 1.2, 50.0),
+	]
+	for i in range(min(BOT_COUNT, bot_spawns.size())):
 		var bot := BotController.new()
-		var angle := (TAU / float(BOT_COUNT)) * float(i) + _rng.randf_range(-0.15, 0.15)
-		var dist := _rng.randf_range(33.0, 38.0)
 		add_child(bot)
-		bot.global_position = Vector3(cos(angle) * dist, 1.2, sin(angle) * dist)
+		bot.global_position = bot_spawns[i]
 		bot.setup(_world_root, _storm, "BOT-%02d" % (i + 1))
 		bot.eliminated.connect(_on_bot_eliminated)
 

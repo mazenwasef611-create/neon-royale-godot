@@ -22,6 +22,7 @@ var _damage_tick: float = 0.0
 var _current_dps: float = 2.0
 
 var _wall_mesh: MeshInstance3D
+var _ground_ring: MeshInstance3D
 
 
 func _ready() -> void:
@@ -37,26 +38,43 @@ func _build_visual() -> void:
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 1.0
 	cyl.bottom_radius = 1.0
-	cyl.height = 90.0
+	cyl.height = 95.0
 	cyl.radial_segments = 48
 	cyl.cap_top = false
 	cyl.cap_bottom = false
 	_wall_mesh.mesh = cyl
-	_wall_mesh.position = Vector3(0.0, 45.0, 0.0)
+	_wall_mesh.position = Vector3(0.0, 47.5, 0.0)
 
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.86, 0.14, 0.92, 0.24)
+	mat.albedo_color = Color(0.86, 0.14, 0.96, 0.28)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_wall_mesh.material_override = mat
 	add_child(_wall_mesh)
+
+	_ground_ring = MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.97
+	torus.outer_radius = 1.0
+	torus.rings = 48
+	torus.ring_segments = 12
+	_ground_ring.mesh = torus
+	_ground_ring.position = Vector3(0.0, 0.22, 0.0)
+	var r_mat := StandardMaterial3D.new()
+	r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	r_mat.albedo_color = Color(1.0, 0.25, 0.98)
+	_ground_ring.material_override = r_mat
+	add_child(_ground_ring)
 	_update_mesh_scale()
 
 
 func _update_mesh_scale() -> void:
+	var r := maxf(0.5, current_radius)
 	if is_instance_valid(_wall_mesh):
-		_wall_mesh.scale = Vector3(maxf(0.5, current_radius), 1.0, maxf(0.5, current_radius))
+		_wall_mesh.scale = Vector3(r, 1.0, r)
+	if is_instance_valid(_ground_ring):
+		_ground_ring.scale = Vector3(r, 1.0, r)
 
 
 func _process(delta: float) -> void:
