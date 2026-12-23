@@ -222,23 +222,23 @@ func _build_city_districts(parent: Node3D, chest_spots: Array[Vector3]) -> void:
 	]
 
 	var b_idx := 0
-	for q in quadrants:
+	for q: Vector2 in quadrants:
 		var spots := [
 			{"pos": Vector2(22.0 * q.x, 22.0 * q.y), "w": 9.5, "d": 9.5, "h": _rng.randf_range(16.0, 24.0), "chest": true},
 			{"pos": Vector2(39.0 * q.x, 22.0 * q.y), "w": 11.0, "d": 10.0, "h": _rng.randf_range(22.0, 32.0), "chest": false},
 			{"pos": Vector2(22.0 * q.x, 39.0 * q.y), "w": 10.0, "d": 11.0, "h": _rng.randf_range(20.0, 30.0), "chest": true},
 			{"pos": Vector2(46.0 * q.x, 46.0 * q.y), "w": 14.0, "d": 14.0, "h": _rng.randf_range(30.0, 44.0), "chest": false},
 		]
-		for s in spots:
+		for s: Dictionary in spots:
 			var p2: Vector2 = s.pos
 			var accent_mat: Material = _mats[neon_keys[b_idx % neon_keys.size()]]
 			var win_mat: Material = _mats[win_keys[b_idx % win_keys.size()]]
 			var base_mat: Material = _mats["tower_a"] if b_idx % 2 == 0 else _mats["tower_b"]
-			_build_skyscraper(parent, Vector3(p2.x, 0.0, p2.y), s.w, s.d, s.h, base_mat, accent_mat, win_mat)
+			_build_skyscraper(parent, Vector3(p2.x, 0.0, p2.y), float(s.w), float(s.d), float(s.h), base_mat, accent_mat, win_mat)
 
-			if s.chest:
+			if bool(s.chest):
 				var toward := Vector3(-q.x, 0.0, -q.y).normalized()
-				chest_spots.append(Vector3(p2.x, 0.0, p2.y) + toward * (maxf(s.w, s.d) * 0.5 + 2.8))
+				chest_spots.append(Vector3(p2.x, 0.0, p2.y) + toward * (maxf(float(s.w), float(s.d)) * 0.5 + 2.8))
 			b_idx += 1
 
 		# منصة قتال مرتفعة بمنحدر في كل حي لإضافة قتال عمودي ممتع مثل فورتنايت
@@ -248,7 +248,7 @@ func _build_city_districts(parent: Node3D, chest_spots: Array[Vector3]) -> void:
 		# منحدر يؤدي للمنصة
 		var ramp_body := StaticBody3D.new()
 		ramp_body.position = plat_pos + Vector3(-4.6 * q.x, -1.4, 0.0)
-		var r_rot := atan2(2.8, 5.2) * q.x
+		var r_rot: float = atan2(2.8, 5.2) * q.x
 		var r_col := CollisionShape3D.new()
 		var r_shape := BoxShape3D.new()
 		r_shape.size = Vector3(6.0, 0.28, 3.2)
